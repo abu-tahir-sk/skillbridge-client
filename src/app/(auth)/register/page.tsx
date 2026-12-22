@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
@@ -24,18 +24,23 @@ const schema = z.object({
 
 export default function RegisterPage() {
   const router = useRouter();
-  const defaultRole =
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("role") || "STUDENT"
-      : "STUDENT";
   const { register: reg, loading } = useAuth();
   const [error, setError] = useState("");
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
-  } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { role: defaultRole as any } });
+  } = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { role: "STUDENT" } });
+
+  // Apply ?role=INSTRUCTOR after mount so the first client render matches SSR.
+  useEffect(() => {
+    const role = new URLSearchParams(window.location.search).get("role");
+    if (role === "INSTRUCTOR" || role === "STUDENT") {
+      setValue("role", role);
+    }
+  }, [setValue]);
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     setError("");
@@ -49,9 +54,12 @@ export default function RegisterPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-160px)] items-center justify-center px-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Create account</CardTitle>
+      <Card className="w-full max-w-md border-border/70 shadow-soft">
+        <CardHeader className="items-center text-center">
+          <span className="gradient-primary mb-2 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-glow">
+            <User className="h-5 w-5" />
+          </span>
+          <CardTitle className="text-2xl font-extrabold tracking-tight">Create account</CardTitle>
           <CardDescription>Join SkillBridge and start learning or teaching</CardDescription>
         </CardHeader>
         <CardContent>
@@ -105,7 +113,7 @@ export default function RegisterPage() {
                 <option value="INSTRUCTOR">Instructor</option>
               </select>
             </div>
-            <Button type="submit" className="w-full py-3" disabled={loading}>
+            <Button type="submit" className="gradient-primary w-full py-6 font-semibold shadow-glow hover:opacity-90" disabled={loading}>
               {loading ? "Creating account..." : "Create Account"}
             </Button>
           </form>

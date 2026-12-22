@@ -2,190 +2,208 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Home,
   GraduationCap,
   PlayCircle,
-  User,
-  ShieldAlert,
-  LogOut,
   Menu,
   X,
   DollarSign,
   Users,
-  Briefcase,
+  LayoutDashboard,
+  LogOut,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const navItems = [
+type NavItem = { name: string; href: string; icon: React.ElementType };
+
+const publicItems: NavItem[] = [
   { name: "Home", href: "/", icon: Home },
   { name: "Courses", href: "/courses", icon: GraduationCap },
 ];
 
-const studentItems = [
-  { name: "Dashboard", href: "/student/dashboard", icon: Home },
+const studentItems: NavItem[] = [
+  { name: "Dashboard", href: "/student/dashboard", icon: LayoutDashboard },
   { name: "My Courses", href: "/student/my-courses", icon: PlayCircle },
+  { name: "Payments", href: "/student/payments", icon: DollarSign },
 ];
 
-const instructorItems = [
-  { name: "Dashboard", href: "/instructor/dashboard", icon: Briefcase },
+const instructorItems: NavItem[] = [
+  { name: "Dashboard", href: "/instructor/dashboard", icon: LayoutDashboard },
   { name: "My Courses", href: "/instructor/courses", icon: PlayCircle },
+  { name: "Earnings", href: "/instructor/earnings", icon: DollarSign },
 ];
 
-const adminItems = [
-  { name: "Dashboard", href: "/admin/dashboard", icon: ShieldAlert },
+const adminItems: NavItem[] = [
+  { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { name: "Users", href: "/admin/users", icon: Users },
+  { name: "Courses", href: "/admin/courses", icon: GraduationCap },
+  { name: "Payments", href: "/admin/payments", icon: DollarSign },
 ];
 
 export function Navbar() {
   const { user, logout, isAuthenticated } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
-  let roleItems: { name: string; href: string; icon: React.ElementType }[] = [];
-  if (user?.role === "STUDENT") roleItems = studentItems;
-  else if (user?.role === "INSTRUCTOR") roleItems = instructorItems;
-  else if (user?.role === "ADMIN") roleItems = adminItems;
+  const roleItems = React.useMemo<NavItem[]>(() => {
+    if (user?.role === "STUDENT") return studentItems;
+    if (user?.role === "INSTRUCTOR") return instructorItems;
+    if (user?.role === "ADMIN") return adminItems;
+    return [];
+  }, [user?.role]);
+
+  const dashboardHref =
+    user?.role === "INSTRUCTOR"
+      ? "/instructor/dashboard"
+      : user?.role === "ADMIN"
+        ? "/admin/dashboard"
+        : "/student/dashboard";
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const linkClass = (href: string) =>
+    `rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+      isActive(href)
+        ? "bg-primary/10 text-primary"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+    }`;
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-input bg-background/80 backdrop-blur-md">
-      <div className="flex items-center justify-between px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold">
-            SB
-          </div>
-          <span className="font-bold text-xl tracking-tight">SkillBridge</span>
+    <header className="sticky top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-xl">
+      <nav className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="group flex items-center gap-2.5">
+          <span className="gradient-primary flex h-9 w-9 items-center justify-center rounded-xl text-white shadow-glow transition-transform group-hover:scale-105">
+            <GraduationCap className="h-5 w-5" />
+          </span>
+          <span className="text-xl font-extrabold tracking-tight">
+            Skill<span className="gradient-text">Bridge</span>
+          </span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-8 text-sm font-medium">
-          {navItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={`rounded-lg px-3 py-2 transition-colors ${
-                pathname === item.href ? "bg-indigo-600 text-white" : "text-muted-foreground hover:bg-accent"
-              }`}
-            >
+        <div className="hidden items-center gap-1 md:flex">
+          {publicItems.map((item) => (
+            <Link key={item.href} href={item.href} className={linkClass(item.href)}>
               {item.name}
             </Link>
           ))}
-          {isAuthenticated && (
-            <Link href="/courses" className="text-indigo-600 hover:bg-accent rounded-lg px-3 py-2">
-              Browse Courses
-            </Link>
-          )}
+          {isAuthenticated &&
+            roleItems.map((item) => (
+              <Link key={item.href} href={item.href} className={linkClass(item.href)}>
+                {item.name}
+              </Link>
+            ))}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="hidden items-center gap-2 md:flex">
           {!isAuthenticated ? (
             <>
-              <Link href="/login" className="text-sm font-medium text-muted-foreground hover:text-indigo-600">
-                Login
-              </Link>
-              <Button
-                asChild
-                size="sm"
-                className="ml-2"
-              >
-                <Link href="/register">Get Started</Link>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/login">Login</Link>
+              </Button>
+              <Button asChild size="sm" className="gradient-primary shadow-glow hover:opacity-90">
+                <Link href="/register">
+                  <Sparkles className="mr-1.5 h-4 w-4" />
+                  Get Started
+                </Link>
               </Button>
             </>
           ) : (
             <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={(e) => {
-                  e.preventDefault();
-                  let href = "/student/dashboard";
-                  if (user?.role === "INSTRUCTOR") href = "/instructor/dashboard";
-                  if (user?.role === "ADMIN") href = "/admin/dashboard";
-                  window.location.href = href;
-                }}
-              >
-                Dashboard
+              <div className="mr-1 flex items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-3 shadow-sm">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                </span>
+                <div className="leading-tight">
+                  <p className="max-w-[120px] truncate text-xs font-semibold">{user?.name}</p>
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {user?.role?.toLowerCase()}
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="sm" variant="outline">
+                <Link href={dashboardHref}>Dashboard</Link>
               </Button>
-              <Button size="sm" onClick={logout}>
-                Logout
+              <Button size="icon" variant="ghost" onClick={logout} aria-label="Logout" title="Logout">
+                <LogOut className="h-4 w-4" />
               </Button>
             </>
           )}
         </div>
-      </div>
 
-      {/* Mobile menu */}
-      <div className="md:hidden border-t border-input">
-        <Button
-          variant="ghost"
-          className="w-full justify-start px-4"
-          onClick={() => setOpen(!open)}
+        <button
+          type="button"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-foreground transition hover:bg-muted md:hidden"
+          onClick={() => setOpen((v) => !v)}
+          aria-label="Toggle menu"
         >
-          {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </Button>
-        {open && (
-          <div className="flex flex-col gap-1 p-4 bg-background border-t border-input">
-            {navItems.map((item) => (
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </nav>
+
+      {open && (
+        <div className="border-t border-border bg-background/95 px-4 pb-4 pt-2 backdrop-blur-xl md:hidden">
+          <div className="flex flex-col gap-1">
+            {publicItems.map((item) => (
               <Link
-                key={item.name}
+                key={item.href}
                 href={item.href}
-                onClick={() => setOpen(false)}
-                className="block rounded-lg px-4 py-3 text-sm hover:bg-accent"
+                className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                  isActive(item.href) ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                }`}
               >
+                <item.icon className="h-4 w-4" />
                 {item.name}
               </Link>
             ))}
-            {isAuthenticated && roleItems.map((item) => (
-              <Link
-                key={item.name}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className="block rounded-lg px-4 py-3 text-sm hover:bg-accent"
-              >
-                {item.name}
-              </Link>
-            ))}
-            {isAuthenticated && (
-              <div className="border-t pt-3 mt-3 flex gap-2">
-                <Button variant="ghost" onClick={logout} className="flex-1 text-left">
+            {isAuthenticated &&
+              roleItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                    isActive(item.href) ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                  }`}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.name}
+                </Link>
+              ))}
+          </div>
+
+          <div className="mt-3 border-t border-border pt-3">
+            {!isAuthenticated ? (
+              <div className="flex gap-2">
+                <Button asChild variant="outline" className="flex-1">
+                  <Link href="/login">Login</Link>
+                </Button>
+                <Button asChild className="gradient-primary flex-1">
+                  <Link href="/register">Get Started</Link>
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Button asChild variant="outline" className="flex-1" onClick={() => router.push(dashboardHref)}>
+                  <Link href={dashboardHref}>Dashboard</Link>
+                </Button>
+                <Button variant="ghost" onClick={logout} className="flex-1">
+                  <LogOut className="mr-1.5 h-4 w-4" />
                   Logout
                 </Button>
               </div>
             )}
           </div>
-        )}
-      </div>
-    </nav>
-  );
-}
-
-export function Footer() {
-  return (
-    <footer className="border-t border-input bg-muted/30 mt-auto py-10">
-      <div className="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-6">
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded bg-indigo-600 flex items-center justify-center text-white font-bold text-xs">
-            SB
-          </div>
-          <span className="font-semibold">SkillBridge</span>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Learn. Teach. Grow. &copy; {new Date().getFullYear()} SkillBridge
-        </p>
-        <div className="flex gap-4">
-          <a href="#" className="text-muted-foreground hover:text-indigo-600 transition">
-            About
-          </a>
-          <a href="#" className="text-muted-foreground hover:text-indigo-600 transition">
-            Contact
-          </a>
-        </div>
-      </div>
-    </footer>
+      )}
+    </header>
   );
 }

@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { useEffect, useState } from "react";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
@@ -11,6 +9,16 @@ import { Badge } from "@/components/ui/badge";
 import { formatPrice, formatDate } from "@/lib/format";
 import { Play, Clock, AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+
+// Deterministic progress derived from the enrollment id so SSR and client
+// render identical markup (no Math.random during render → no hydration error).
+function getProgress(seed: string) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) % 100;
+  }
+  return 25 + (hash % 71);
+}
 
 export default function StudentMyCoursesPage() {
   const { user } = useAuth();
@@ -55,7 +63,7 @@ export default function StudentMyCoursesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {enrollments.map((e) => {
             const c = e.course;
-            const progress = Math.floor(Math.random() * 100);
+            const progress = getProgress(String(e.id));
             return (
               <Card key={e.id} className="hover:shadow-lg transition-shadow">
                 <div className="relative aspect-video overflow-hidden bg-muted">

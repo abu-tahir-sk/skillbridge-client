@@ -1,40 +1,29 @@
-"use client";
-
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/shared/Navbar";
 import { Footer } from "@/components/shared/Footer";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/useAuth";
-import { Toaster } from "@/components/ui/sonner";
+import { Providers } from "@/components/shared/Providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+export const metadata: Metadata = {
+  title: "SkillBridge — Learn New Skills. Build Your Future.",
+  description:
+    "SkillBridge is an online learning marketplace connecting students with expert instructors in development, design, data science, business and more.",
+  keywords: ["online courses", "e-learning", "SkillBridge", "learn to code", "design courses"],
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <html lang="en" className="h-full">
-        <body className="h-full flex flex-col min-h-screen font-sans antialiased" style={{ fontFamily: inter.style.fontFamily }}>
+    <html lang="en" className={`${inter.variable} h-full`}>
+      <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
+        <Providers>
           <Navbar />
-          <main className="flex-grow container mx-auto px-4 py-6">{children}</main>
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>
           <Footer />
-          <Toaster position="top-right" richColors />
-        </body>
-      </html>
-    </QueryClientProvider>
+        </Providers>
+      </body>
+    </html>
   );
 }

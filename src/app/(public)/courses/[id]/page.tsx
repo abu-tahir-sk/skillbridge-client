@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/services/api";
@@ -108,7 +106,7 @@ export default function CourseDetailsPage({ params }: { params: { id: string } }
               <Badge variant="outline">{course.level}</Badge>
               <span className="flex items-center gap-1">
                 <Star className="h-3 w-3 fill-yellow-400" />
-                {((Math.random() * 2) + 3).toFixed(1)}
+                {4.5}
               </span>
               <span className="flex items-center gap-1">
                 <Users className="h-3 w-3" />
@@ -120,11 +118,12 @@ export default function CourseDetailsPage({ params }: { params: { id: string } }
               </span>
             </div>
             <p className="mt-4 text-lg text-foreground">{course.description}</p>
-            <div className="mt-6 flex items-center gap-4 px-4 py-4 rounded-xl bg-muted border border-input">
-              <span className="text-2xl font-bold text-indigo-600">{formatPrice(course.price)}</span>
+            <div className="mt-6 flex items-center gap-4 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-violet-500/10 to-transparent px-5 py-4">
+              <span className="text-3xl font-extrabold text-primary">{formatPrice(course.price)}</span>
               <span className="text-muted-foreground line-through text-sm">{formatPrice(
                 Number(course.price) * 1.5
               )}</span>
+              <Badge className="ml-auto border-0 bg-emerald-500/15 text-emerald-700">Lifetime access</Badge>
             </div>
           </div>
 
@@ -134,7 +133,7 @@ export default function CourseDetailsPage({ params }: { params: { id: string } }
             </CardHeader>
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-semibold">
+                <div className="gradient-primary flex h-11 w-11 items-center justify-center rounded-full font-semibold text-white shadow-glow">
                   {course.instructor?.name?.charAt(0) || "I"}
                 </div>
                 <div>
@@ -163,7 +162,7 @@ export default function CourseDetailsPage({ params }: { params: { id: string } }
                 </div>
               ) : null}
               <Button
-                className="w-full py-3 text-lg"
+                className="gradient-primary w-full py-6 text-lg font-semibold shadow-glow hover:opacity-90"
                 onClick={handleEnroll}
                 disabled={enrolling || !isAuthenticated}
               >

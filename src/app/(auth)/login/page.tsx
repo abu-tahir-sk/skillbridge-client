@@ -49,9 +49,12 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-160px)] items-center justify-center px-4">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Welcome back</CardTitle>
+      <Card className="w-full max-w-md border-border/70 shadow-soft">
+        <CardHeader className="items-center text-center">
+          <span className="gradient-primary mb-2 flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-glow">
+            <Lock className="h-5 w-5" />
+          </span>
+          <CardTitle className="text-2xl font-extrabold tracking-tight">Welcome back</CardTitle>
           <CardDescription>Sign in to your SkillBridge account</CardDescription>
         </CardHeader>
         <CardContent>
@@ -87,7 +90,7 @@ export default function LoginPage() {
                 <p className="text-xs text-red-600">{errors.password.message}</p>
               )}
             </div>
-            <Button type="submit" className="w-full py-3" disabled={loading}>
+            <Button type="submit" className="gradient-primary w-full py-6 font-semibold shadow-glow hover:opacity-90" disabled={loading}>
               {loading ? "Signing in..." : "Sign In"}
             </Button>
           </form>

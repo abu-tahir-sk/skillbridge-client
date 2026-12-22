@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { useState, useEffect } from "react";
 import { CourseCard } from "@/components/courses/CourseCard";
 import { Button } from "@/components/ui/button";
@@ -21,6 +19,18 @@ export default function CoursesPage() {
   const [level, setLevel] = useState("");
   const [sort, setSort] = useState("createdAt");
   const [loading, setLoading] = useState(false);
+
+  // Pre-fill filters from the URL (?search=...&category=...) after mount so
+  // server-rendered and client-rendered markup stay identical.
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const q = sp.get("search");
+    const cat = sp.get("category");
+    const lvl = sp.get("level");
+    if (q) setSearch(q);
+    if (cat) setCategory(cat);
+    if (lvl) setLevel(lvl.toUpperCase());
+  }, []);
 
   const fetchCourses = async () => {
     setLoading(true);
@@ -50,10 +60,17 @@ export default function CoursesPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex flex-col lg:flex-row gap-6 items-start lg:items-center mb-8">
+      <div className="mb-8 flex flex-col items-start gap-6 lg:flex-row lg:items-end">
         <div className="flex-1">
-          <h1 className="text-2xl font-bold">All Courses</h1>
-          <p className="text-muted-foreground">Browse and enroll in courses.</p>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+            Course Catalog
+          </span>
+          <h1 className="mt-3 text-3xl font-extrabold tracking-tight md:text-4xl">
+            Explore <span className="gradient-text">All Courses</span>
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Browse, filter and enroll in courses taught by expert instructors.
+          </p>
         </div>
         <div className="flex flex-wrap gap-3 w-full lg:w-auto justify-end">
           <Button
