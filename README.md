@@ -1,8 +1,22 @@
 # SkillBridge Client
 
-Frontend for **SkillBridge** — a modern online learning marketplace connecting students and instructors.
+Frontend for **SkillBridge** — a curated online learning marketplace connecting students with expert instructors.
 
-Built with **Next.js 14 (App Router)**, **TypeScript**, **Tailwind CSS**, **shadcn/ui**, **TanStack Query**, **React Hook Form**, and **Zod**.
+Built with **Next.js 14 (App Router)**, **TypeScript**, **Tailwind CSS**, **TanStack Query**, **React Hook Form**, and **Zod**.
+
+---
+
+## 🎯 Problem Statement
+
+Beginners and career-switchers often struggle with scattered tutorials and unverified course platforms, while independent instructors lack a unified workspace to publish structured curricula, manage enrollments, and track verified payments. **SkillBridge** solves this by providing a role-separated learning marketplace with server-verified Stripe checkout, dedicated learning rooms, and an administrative governance panel.
+
+---
+
+## 👥 Roles & Capabilities
+
+- **Student (`STUDENT`)**: Browse/search/filter courses, enroll & pay via Stripe Checkout, access unlocked video/note lessons in the Learning Room, and track payment history.
+- **Instructor (`INSTRUCTOR`)**: Create, edit, publish, and delete courses, manage course lessons (CRUD), update student enrollment statuses (`PENDING`, `PAID`, `APPROVED`, `COMPLETED`, `CANCELLED`), and monitor earnings.
+- **Admin (`ADMIN`)**: View platform-wide analytics, manage all users (change roles, block/unblock, delete), inspect all courses, and audit all platform payments.
 
 ---
 
@@ -97,7 +111,8 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 | `/instructor/dashboard` | Instructor | My stats & recent enrollments |
 | `/instructor/courses` | Instructor | My courses (create/edit/delete) |
 | `/instructor/courses/create` | Instructor | Create new course |
-| `/instructor/earnings` | Instructor | Revenue report |
+| `/instructor/courses/[id]/edit` | Instructor | Edit course & manage lessons |
+| `/instructor/earnings` | Instructor | Revenue & enrollment status workflow |
 | `/admin/dashboard` | Admin | Platform stats |
 | `/admin/users` | Admin | User management (role/block/delete) |
 
@@ -117,13 +132,9 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 ## 🎨 Design System
 
-- **Primary:** Indigo `#4F46E5`
-- **Secondary:** Violet `#7C3AED`
-- **Background:** `#F8FAFC`
-- **Text:** `#0F172A`
-- **Font:** Inter
-- **Style:** Clean, modern, premium SaaS + EdTech
-- **Layout:** Responsive, mobile-first; dashboard uses top navbar
+- **Theme**: **Editorial Atelier** with Light Mode (*Warm Alabaster `#FAF8F5` & Deep Forest Pine `#185735` + Terracotta `#CF5C17`*) and Dark Mode (*Obsidian Studio `#131614` & Sage Emerald*), switchable in the header.
+- **Typography**: `Instrument Serif` (display headings), `Plus Jakarta Sans` (UI & body), and `JetBrains Mono` (`tabular-nums` for prices, stats, and dates).
+- **Layout**: Responsive mobile-first grid with a dedicated `DashboardShell` sidebar and custom SVG `OverviewChart` for all role workspaces.
 
 ---
 

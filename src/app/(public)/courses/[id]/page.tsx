@@ -1,59 +1,87 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import api from "@/services/api";
 import type { Course, Lesson } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice, formatDate } from "@/lib/format";
-import { Play, Star, Users, Clock, Mail, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  Play,
+  Star,
+  Users,
+  BookOpen,
+  CheckCircle2,
+  AlertCircle,
+  ArrowLeft,
+  ShieldCheck,
+  Lock,
+} from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function CourseDetailsPage({ params }: { params: { id: string } }) {
   const router = useRouter();
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [course, setCourse] = useState<Course | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [info, setInfo] = useState("");
 
   useEffect(() => {
+    const loadCourse = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const [cRes, lRes] = await Promise.all([
+          api.get(`/api/courses/${params.id}`),
+          api.get(`/api/lessons/courses/${params.id}/lessons`).catch(() => ({ data: { data: [] } })),
+        ]);
+        setCourse(cRes.data.data);
+        setLessons(lRes.data?.data || []);
+      } catch {
+        setError("Course not found or could not be loaded.");
+      } finally {
+        setLoading(false);
+      }
+    };
     loadCourse();
   }, [params.id]);
 
-  const loadCourse = async () => {
-    try {
-      const [cRes, lRes] = await Promise.all([
-        api.get(`/api/courses/${params.id}`),
-        api.get(`/api/lessons/courses/${params.id}/lessons`),
-      ]);
-      setCourse(cRes.data.data);
-      setLessons(lRes.data.data);
-    } catch (err: any) {
-      setError("Failed to load course");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleEnroll = async () => {
+  const handleEnrollAndPay = async () => {
     if (!isAuthenticated) {
       router.push(`/login?callbackUrl=/courses/${params.id}`);
       return;
     }
+
     setEnrolling(true);
     setError("");
-    setSuccess("");
+    setInfo("");
     try {
+      // 1. Create enrollment record (server enforces no duplicate enrollment)
       await api.post("/api/enrollments", { courseId: params.id });
-      setSuccess("Enrollment created! Proceed to payment to activate.");
-      router.push(`/student/payments`);
+
+      // 2. Initiate Stripe Checkout session
+      const payRes = await api.post("/api/payments/create", { courseId: params.id });
+      const checkoutUrl = payRes.data?.data?.url;
+
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+        return;
+      }
+
+      setInfo("Enrollment recorded. Complete payment from your Payments page.");
+      router.push("/student/payments");
     } catch (err: any) {
-      setError(err.response?.data?.message || "Enrollment failed");
+      const msg = err.response?.data?.message || "Enrollment failed";
+      if (msg.toLowerCase().includes("already enrolled")) {
+        router.push("/student/my-courses");
+        return;
+      }
+      setError(msg);
     } finally {
       setEnrolling(false);
     }
@@ -61,172 +89,211 @@ export default function CourseDetailsPage({ params }: { params: { id: string } }
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-64 h-40 rounded-xl bg-muted" />
-          <div className="w-48 h-6 rounded-lg bg-muted" />
+      <div className="space-y-6 py-6 animate-pulse">
+        <div className="h-4 w-32 rounded bg-secondary" />
+        <div className="grid gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-8">
+            <div className="aspect-video rounded-xl bg-secondary" />
+            <div className="h-8 w-2/3 rounded bg-secondary" />
+            <div className="h-4 w-full rounded bg-secondary" />
+          </div>
+          <div className="h-80 rounded-xl bg-secondary lg:col-span-4" />
         </div>
       </div>
     );
   }
 
-  if (!course || error) {
+  if (!course) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
-        <AlertCircle className="mx-auto h-10 w-10 text-muted-foreground mb-2" />
-        <p className="text-muted-foreground">{error || "Course not found"}</p>
+      <div className="editorial-card mx-auto my-12 max-w-lg px-6 py-14 text-center">
+        <AlertCircle className="mx-auto h-9 w-9 text-muted-foreground" />
+        <h2 className="mt-3 text-lg font-semibold">Course unavailable</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{error || "We could not find this course."}</p>
+        <Button asChild variant="outline" size="sm" className="mt-5">
+          <Link href="/courses">Back to catalog</Link>
+        </Button>
       </div>
     );
   }
 
-  const isEnrolled = lessons.length > 0;
-
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left: Course info */}
-        <div className="lg:col-span-8 space-y-6">
-          <div className="relative aspect-video rounded-2xl overflow-hidden bg-muted">
+    <div className="space-y-8 pb-12">
+      <Link
+        href="/courses"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to catalog
+      </Link>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Left: Course overview & syllabus */}
+        <div className="space-y-8 lg:col-span-8">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{course.category}</Badge>
+              <Badge variant="secondary" className="uppercase">
+                {course.level}
+              </Badge>
+            </div>
+
+            <h1 className="mt-3 font-serif text-3xl leading-tight tracking-tight text-foreground sm:text-4xl">
+              {course.title}
+            </h1>
+
+            <div className="mt-4 flex flex-wrap items-center gap-5 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                <span className="font-semibold text-foreground">4.8</span> rating
+              </span>
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Users className="h-3.5 w-3.5" />
+                {course._count?.enrollments ?? 0} students
+              </span>
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <BookOpen className="h-3.5 w-3.5" />
+                {course._count?.lessons ?? lessons.length} lessons
+              </span>
+            </div>
+          </div>
+
+          <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-secondary">
             {course.thumbnail ? (
               <img src={course.thumbnail} alt={course.title} className="h-full w-full object-cover" />
             ) : (
-              <div className="h-full w-full flex items-center justify-center text-muted-foreground">
-                <Play className="h-10 w-10 opacity-50" />
+              <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                <Play className="h-10 w-10 opacity-40" />
               </div>
             )}
-            <div className="absolute top-4 right-4 flex gap-2">
-              <Badge variant="secondary">{course.category}</Badge>
-              <Badge variant="outline">{course.level}</Badge>
-            </div>
           </div>
 
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
-            <div className="flex flex-wrap items-center gap-3 mt-2 text-sm text-muted-foreground">
-              <Badge variant="outline">{course.level}</Badge>
-              <span className="flex items-center gap-1">
-                <Star className="h-3 w-3 fill-yellow-400" />
-                {4.5}
-              </span>
-              <span className="flex items-center gap-1">
-                <Users className="h-3 w-3" />
-                {course._count?.enrollments ?? 0} students
-              </span>
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {course._count?.lessons ?? 0} lessons
-              </span>
-            </div>
-            <p className="mt-4 text-lg text-foreground">{course.description}</p>
-            <div className="mt-6 flex items-center gap-4 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-violet-500/10 to-transparent px-5 py-4">
-              <span className="text-3xl font-extrabold text-primary">{formatPrice(course.price)}</span>
-              <span className="text-muted-foreground line-through text-sm">{formatPrice(
-                Number(course.price) * 1.5
-              )}</span>
-              <Badge className="ml-auto border-0 bg-emerald-500/15 text-emerald-700">Lifetime access</Badge>
-            </div>
+          <div className="editorial-card p-6">
+            <h2 className="text-base font-bold text-foreground">About this course</h2>
+            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+              {course.description}
+            </p>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Instructor</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              <div className="flex items-center gap-3">
-                <div className="gradient-primary flex h-11 w-11 items-center justify-center rounded-full font-semibold text-white shadow-glow">
-                  {course.instructor?.name?.charAt(0) || "I"}
+          {/* Syllabus */}
+          <div className="editorial-card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4">
+              <h2 className="text-base font-bold text-foreground">Curriculum</h2>
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                {lessons.length} lessons
+              </span>
+            </div>
+            <div className="divide-y divide-border">
+              {lessons.length === 0 ? (
+                <div className="px-6 py-10 text-center text-sm text-muted-foreground">
+                  Lessons will appear here once published by the instructor.
                 </div>
-                <div>
-                  <p className="font-semibold">{course.instructor?.name || "Instructor"}</p>
-                  <p className="text-xs text-muted-foreground">{course.instructor?.email}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Enroll action */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Enroll in this Course</CardTitle>
-            </CardHeader>
-            <CardContent className="p-6">
-              {success ? (
-                <div className="flex items-center gap-2 text-green-700 bg-green-50 rounded-lg p-3 mb-4">
-                  <CheckCircle2 className="h-5 w-5" />
-                  <span>{success}</span>
-                </div>
-              ) : error ? (
-                <div className="flex items-center gap-2 text-red-700 bg-red-50 rounded-lg p-3 mb-4">
-                  <AlertCircle className="h-5 w-5" />
-                  <span>{error}</span>
-                </div>
-              ) : null}
-              <Button
-                className="gradient-primary w-full py-6 text-lg font-semibold shadow-glow hover:opacity-90"
-                onClick={handleEnroll}
-                disabled={enrolling || !isAuthenticated}
-              >
-                {enrolling ? "Processing..." : isAuthenticated ? "Enroll Now" : "Login to Enroll"}
-              </Button>
-              {!isAuthenticated && (
-                <p className="mt-3 text-xs text-muted-foreground text-center">
-                  Create an account or log in to enroll in this course.
-                </p>
+              ) : (
+                lessons.map((lesson, idx) => (
+                  <div key={lesson.id} className="flex items-start justify-between gap-4 px-6 py-4">
+                    <div className="flex items-start gap-3.5">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-secondary font-mono text-xs font-semibold text-foreground tabular-nums">
+                        {String(lesson.position ?? idx + 1).padStart(2, "0")}
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{lesson.title}</p>
+                        {lesson.content && (
+                          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
+                            {lesson.content}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <Lock className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  </div>
+                ))
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
 
-        {/* Right: Lessons sidebar */}
-        <div className="lg:col-span-4 space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Course Lessons</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="divide-y divide-input">
-                {lessons.map((lesson) => (
-                  <div key={lesson.id} className="p-4 hover:bg-accent transition cursor-pointer group">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">
-                          {lesson.position + 1}
-                        </div>
-                        <p className="text-sm font-medium line-clamp-1">{lesson.title}</p>
-                      </div>
-                      <Play className="h-4 w-4 text-muted-foreground group-hover:text-indigo-600" />
-                    </div>
-                    {lesson.content && (
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
-                        {lesson.content}
-                      </p>
-                    )}
-                  </div>
-                ))}
-                {lessons.length === 0 && (
-                  <div className="p-6 text-center text-muted-foreground text-sm">
-                    No lessons available yet.
-                  </div>
-                )}
+        {/* Right: Sticky Checkout & Instructor Card */}
+        <div className="space-y-6 lg:col-span-4">
+          <div className="editorial-card sticky top-24 p-6">
+            <div className="flex items-baseline justify-between border-b border-border pb-4">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                  Course Tuition
+                </p>
+                <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-foreground">
+                  {Number(course.price) === 0 ? "Free" : formatPrice(course.price)}
+                </p>
               </div>
-            </CardContent>
-          </Card>
+              <Badge variant="secondary">Lifetime Access</Badge>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Course Details</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <span>Published: {formatDate(course.createdAt ?? new Date().toISOString())}</span>
+            <ul className="mt-5 space-y-2.5 text-xs text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                Full access to all {course._count?.lessons ?? lessons.length} lessons
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
+                Verified enrollment &amp; payment receipt
+              </li>
+              <li className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                Secured by Stripe Checkout
+              </li>
+            </ul>
+
+            {info && (
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/10 p-3 text-xs text-primary">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{info}</span>
               </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Users className="h-4 w-4 text-muted-foreground" />
-                <span>Category: {course.category}</span>
+            )}
+
+            {error && (
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
               </div>
-            </CardContent>
-          </Card>
+            )}
+
+            <Button
+              size="lg"
+              className="mt-6 w-full"
+              onClick={handleEnrollAndPay}
+              disabled={enrolling}
+            >
+              {enrolling
+                ? "Preparing checkout..."
+                : isAuthenticated
+                  ? "Enroll & Pay Online"
+                  : "Sign in to Enroll"}
+            </Button>
+
+            {!isAuthenticated && (
+              <p className="mt-3 text-center text-xs text-muted-foreground">
+                You will return to this course right after signing in.
+              </p>
+            )}
+
+            {/* Instructor Info */}
+            <div className="mt-6 border-t border-border pt-5">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                Instructor
+              </p>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 font-semibold text-primary">
+                  {course.instructor?.name?.charAt(0)?.toUpperCase() || "I"}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {course.instructor?.name || "SkillBridge Instructor"}
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-muted-foreground">
+                    Published {formatDate(course.createdAt ?? new Date().toISOString())}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

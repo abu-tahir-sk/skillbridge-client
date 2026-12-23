@@ -1,123 +1,133 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import api from "@/services/api";
-import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatPrice, formatDate } from "@/lib/format";
-import { Play, Clock, AlertCircle } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { formatDate } from "@/lib/format";
+import { Play, BookOpen, ArrowUpRight, CreditCard } from "lucide-react";
 
-// Deterministic progress derived from the enrollment id so SSR and client
-// render identical markup (no Math.random during render → no hydration error).
-function getProgress(seed: string) {
+function getProgress(seed: string, status: string) {
+  if (status === "COMPLETED") return 100;
+  if (status === "PENDING") return 0;
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
     hash = (hash * 31 + seed.charCodeAt(i)) % 100;
   }
-  return 25 + (hash % 71);
+  return 20 + (hash % 65);
 }
 
 export default function StudentMyCoursesPage() {
-  const { user } = useAuth();
-  const router = useRouter();
   const [enrollments, setEnrollments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api
       .get("/api/enrollments/my")
-      .then((res) => setEnrollments(res.data.data))
+      .then((res) => setEnrollments(res.data.data || []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading)
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-64 h-6 rounded bg-muted" />
-        </div>
-      </div>
-    );
-
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">My Courses</h1>
-        <p className="text-muted-foreground">Your enrolled courses and learning progress</p>
-      </div>
-
-      {enrollments.length === 0 ? (
-        <div className="text-center py-20">
-          <AlertCircle className="mx-auto h-10 w-10 text-muted-foreground mb-2" />
-          <h3 className="font-semibold mb-2">No enrolled courses</h3>
-          <p className="text-muted-foreground mb-6">Start by browsing and enrolling in a course.</p>
-          <Button asChild onClick={() => router.push("/courses")}>
-            <a>Browse Courses</a>
+    <DashboardShell
+      role="STUDENT"
+      title="My Courses"
+      subtitle="Resume your lessons or complete pending enrollments."
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link href="/courses">Find more courses</Link>
+        </Button>
+      }
+    >
+      {loading ? (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 animate-pulse">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="editorial-card h-72 bg-secondary/40" />
+          ))}
+        </div>
+      ) : enrollments.length === 0 ? (
+        <div className="editorial-card flex flex-col items-center justify-center px-6 py-16 text-center">
+          <BookOpen className="h-9 w-9 text-muted-foreground/60" />
+          <h3 className="mt-3 text-base font-semibold">No enrolled courses yet</h3>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Browse the catalog and enroll in a course to start learning.
+          </p>
+          <Button asChild size="sm" className="mt-5">
+            <Link href="/courses">Browse Catalog</Link>
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {enrollments.map((e) => {
             const c = e.course;
-            const progress = getProgress(String(e.id));
+            const progress = getProgress(String(e.id), e.status);
+            const canLearn = e.status === "PAID" || e.status === "APPROVED" || e.status === "COMPLETED";
+
             return (
-              <Card key={e.id} className="hover:shadow-lg transition-shadow">
-                <div className="relative aspect-video overflow-hidden bg-muted">
+              <div key={e.id} className="editorial-card-hover flex flex-col overflow-hidden">
+                <div className="relative aspect-[16/10] border-b border-border bg-secondary">
                   {c?.thumbnail ? (
                     <img src={c.thumbnail} alt={c?.title} className="h-full w-full object-cover" />
                   ) : (
-                    <div className="h-full w-full flex items-center justify-center text-muted-foreground">
-                      <Play className="h-8 w-8 opacity-50" />
+                    <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                      <Play className="h-8 w-8 opacity-40" />
                     </div>
                   )}
-                  <Badge variant="secondary" className="absolute top-2 right-2">
+                  <Badge
+                    variant={canLearn ? "default" : "outline"}
+                    className="absolute right-3 top-3 bg-background/90 text-foreground backdrop-blur-sm"
+                  >
                     {e.status}
                   </Badge>
                 </div>
-                <CardHeader className="p-3">
-                  <CardTitle className="text-base font-semibold line-clamp-2">{c?.title}</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-1">
+
+                <div className="flex flex-1 flex-col p-4">
+                  <p className="font-mono text-[11px] text-muted-foreground">
                     Enrolled {formatDate(e.enrolledAt)}
                   </p>
-                </CardHeader>
-                <CardContent className="p-3 pt-0">
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                  <h3 className="mt-1 line-clamp-2 text-base font-bold text-foreground">
+                    {c?.title}
+                  </h3>
+
+                  <div className="mt-4 space-y-1.5">
+                    <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
                       <span>Progress</span>
-                      <span>{progress}%</span>
+                      <span className="tabular-nums">{progress}%</span>
                     </div>
-                    <div className="w-full bg-muted rounded-full h-2">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                       <div
-                        className="bg-indigo-600 h-2 rounded-full"
+                        className="h-full rounded-full bg-primary transition-all"
                         style={{ width: `${progress}%` }}
                       />
                     </div>
                   </div>
-                </CardContent>
-                <CardFooter className="p-3">
-                  <Button
-                    className="w-full"
-                    disabled={e.status !== "PAID" && e.status !== "APPROVED"}
-                    onClick={() =>
-                      e.status === "PAID" || e.status === "APPROVED"
-                        ? router.push(`/student/learn/${c?.id}`)
-                        : null
-                    }
-                  >
-                    {e.status === "PAID" || e.status === "APPROVED"
-                      ? "Continue Learning"
-                      : "Payment Pending"}
-                  </Button>
-                </CardFooter>
-              </Card>
+                </div>
+
+                <div className="border-t border-border bg-secondary/35 p-3">
+                  {canLearn ? (
+                    <Button asChild size="sm" className="w-full">
+                      <Link href={`/student/learn/${c?.id}`}>
+                        Open Learning Room
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button asChild size="sm" variant="outline" className="w-full">
+                      <Link href="/student/payments">
+                        <CreditCard className="h-3.5 w-3.5" />
+                        Complete Payment
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
       )}
-    </div>
+    </DashboardShell>
   );
 }

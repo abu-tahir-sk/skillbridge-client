@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { OverviewChart } from "@/components/dashboard/OverviewChart";
 import { Button } from "@/components/ui/button";
-import { formatPrice } from "@/lib/format";
-import { Play, Star, Users, Clock, CreditCard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { formatPrice } from "@/lib/format";
+import { Play, BookOpen, CheckCircle2, CreditCard, ArrowUpRight } from "lucide-react";
 
 export default function StudentDashboardPage() {
   const { user } = useAuth();
@@ -22,131 +24,136 @@ export default function StudentDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading)
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-24 h-8 rounded bg-muted" />
-          <div className="w-64 h-6 rounded bg-muted" />
-        </div>
-      </div>
-    );
+  const totalEnrollments = stats?.totalEnrollments ?? 0;
+  const completedCourses = stats?.completedCourses ?? 0;
+  const inProgress = Math.max(0, totalEnrollments - completedCourses);
+
+  const chartData = [
+    { label: "Enrolled", value: totalEnrollments },
+    { label: "Active", value: inProgress },
+    { label: "Done", value: completedCourses },
+    { label: "Paid", value: stats?.recentEnrollments?.filter((e: any) => e.status === "PAID" || e.status === "APPROVED").length ?? 0 },
+    { label: "Pending", value: stats?.recentEnrollments?.filter((e: any) => e.status === "PENDING").length ?? 0 },
+    { label: "Goal", value: Math.max(totalEnrollments + 2, 5) },
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold">Student Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {user?.name}</p>
-        </div>
-        <Button asChild>
-          <a href="/student/profile">View Profile</a>
+    <DashboardShell
+      role="STUDENT"
+      title={`Welcome back, ${user?.name || "Learner"}`}
+      subtitle="Track your active courses, learning progress, and enrollment payments."
+      action={
+        <Button asChild size="sm">
+          <Link href="/courses">
+            Browse Catalog
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </Button>
-      </div>
+      }
+    >
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 animate-pulse">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="editorial-card h-28 bg-secondary/40" />
+          ))}
+        </div>
+      ) : (
+        <>
+          {/* Stat Cards */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard
+              title="Enrolled Courses"
+              value={totalEnrollments}
+              icon={<BookOpen className="h-4 w-4 text-primary" />}
+            />
+            <StatCard
+              title="Completed"
+              value={completedCourses}
+              icon={<CheckCircle2 className="h-4 w-4 text-primary" />}
+            />
+            <StatCard
+              title="Total Invested"
+              value={formatPrice(stats?.totalSpent ?? 0)}
+              icon={<CreditCard className="h-4 w-4 text-accent" />}
+            />
+          </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <StatCard
-          title="Total Enrollments"
-          value={stats?.totalEnrollments ?? 0}
-          icon={<Users />}
-          color="bg-indigo-50 text-indigo-600"
-        />
-        <StatCard
-          title="Completed Courses"
-          value={stats?.completedCourses ?? 0}
-          icon={<Star className="fill-yellow-400" />}
-          color="bg-yellow-50 text-yellow-600"
-        />
-        <StatCard
-          title="Total Spent"
-          value={formatPrice(stats?.totalSpent ?? 0)}
-          icon={<CreditCard />}
-          color="bg-emerald-50 text-emerald-600"
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent enrollments */}
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>My Courses</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {stats?.recentEnrollments?.length ? (
-                <div className="space-y-3">
-                  {stats.recentEnrollments.map((e: any) => (
-                    <div key={e.id} className="flex items-center justify-between p-3 rounded-lg border border-input hover:bg-accent">
-                      <div className="flex items-center gap-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Recent Enrollments */}
+            <div className="editorial-card overflow-hidden lg:col-span-7">
+              <div className="flex items-center justify-between border-b border-border px-5 py-4">
+                <h2 className="text-base font-bold text-foreground">Recent Enrollments</h2>
+                <Link
+                  href="/student/my-courses"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+              <div className="divide-y divide-border">
+                {stats?.recentEnrollments?.length ? (
+                  stats.recentEnrollments.map((e: any) => (
+                    <div
+                      key={e.id}
+                      className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-secondary/30"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
                         {e.course?.thumbnail ? (
-                          <img src={e.course.thumbnail} className="w-12 h-12 rounded object-cover" />
+                          <img
+                            src={e.course.thumbnail}
+                            alt={e.course.title}
+                            className="h-11 w-14 shrink-0 rounded-md border border-border object-cover"
+                          />
                         ) : (
-                          <div className="w-12 h-12 rounded bg-muted flex items-center justify-center">
-                            <Play className="h-5 w-5 text-muted-foreground" />
+                          <div className="flex h-11 w-14 shrink-0 items-center justify-center rounded-md border border-border bg-secondary">
+                            <Play className="h-4 w-4 text-muted-foreground" />
                           </div>
                         )}
-                        <div>
-                          <p className="font-medium">{e.course?.title}</p>
-                          <p className="text-xs text-muted-foreground">
-                            Status: {e.status}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {e.course?.title}
+                          </p>
+                          <p className="font-mono text-[11px] text-muted-foreground">
+                            {e.course?.category || "Course"}
                           </p>
                         </div>
                       </div>
                       <Badge
                         variant={
-                          e.status === "PAID" || e.status === "APPROVED"
-                            ? "secondary"
-                            : "outline"
+                          e.status === "PAID" || e.status === "APPROVED" || e.status === "COMPLETED"
+                            ? "default"
+                            : e.status === "CANCELLED"
+                              ? "destructive"
+                              : "outline"
                         }
                       >
                         {e.status}
                       </Badge>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-center text-muted-foreground py-6">
-                  No enrollments yet. Browse courses to get started.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                  ))
+                ) : (
+                  <div className="px-5 py-12 text-center">
+                    <p className="text-sm text-muted-foreground">You have not enrolled in any courses yet.</p>
+                    <Button asChild variant="outline" size="sm" className="mt-4">
+                      <Link href="/courses">Explore courses</Link>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
 
-        {/* Quick actions */}
-        <div className="lg:col-span-1">
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button
-                className="w-full text-left"
-                asChild
-                variant={user?.role === "STUDENT" ? "default" : "outline"}
-              >
-                <a href="/courses">Browse Courses</a>
-              </Button>
-              <Button
-                className="w-full text-left"
-                asChild
-                variant={user?.role === "STUDENT" ? "default" : "outline"}
-              >
-                <a href="/student/payments">Payment History</a>
-              </Button>
-              <Button
-                className="w-full text-left"
-                asChild
-                variant="outline"
-              >
-                <a href="/student/wishlist">Wishlist</a>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+            {/* Chart */}
+            <div className="lg:col-span-5">
+              <OverviewChart
+                title="Learning Activity"
+                subtitle="Enrollment & completion breakdown"
+                data={chartData}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </DashboardShell>
   );
 }
 
@@ -154,22 +161,22 @@ function StatCard({
   title,
   value,
   icon,
-  color,
 }: {
   title: string;
   value: number | string;
   icon: React.ReactNode;
-  color: string;
 }) {
   return (
-    <Card className="p-5">
+    <div className="editorial-card p-5">
       <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">{title}</p>
-          <p className="text-2xl font-bold">{value}</p>
-        </div>
-        <div className={`p-2 rounded-lg ${color}`}>{icon}</div>
+        <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+          {title}
+        </span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+          {icon}
+        </span>
       </div>
-    </Card>
+      <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-foreground">{value}</p>
+    </div>
   );
 }

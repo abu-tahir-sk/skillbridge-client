@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import api from "@/services/api";
-import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { OverviewChart } from "@/components/dashboard/OverviewChart";
 import { Button } from "@/components/ui/button";
 import { formatPrice } from "@/lib/format";
-import { ShieldAlert, Users, GraduationCap, DollarSign, Clock } from "lucide-react";
+import { Users, BookOpen, DollarSign, ShieldAlert, ArrowUpRight } from "lucide-react";
 
 export default function AdminDashboardPage() {
-  const { user } = useAuth();
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -21,70 +21,83 @@ export default function AdminDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading)
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-24 h-8 rounded bg-muted" />
-          <div className="w-64 h-6 rounded bg-muted" />
-        </div>
-      </div>
-    );
+  const chartData = [
+    { label: "Users", value: stats?.totalUsers ?? 0 },
+    { label: "Students", value: stats?.totalStudents ?? 0 },
+    { label: "Instruct.", value: stats?.totalInstructors ?? 0 },
+    { label: "Courses", value: stats?.totalCourses ?? 0 },
+    { label: "Enrolled", value: stats?.totalEnrollments ?? 0 },
+    { label: "Payments", value: stats?.totalPayments ?? 0 },
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {user?.name}</p>
-        </div>
-        <Button asChild>
-          <a href="/admin/users">Manage Users</a>
+    <DashboardShell
+      role="ADMIN"
+      title="Platform Administration"
+      subtitle="Monitor users, course inventory, enrollments, and verified revenue."
+      action={
+        <Button asChild size="sm">
+          <Link href="/admin/users">
+            Manage Users
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
         </Button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard title="Total Users" value={stats?.totalUsers ?? 0} icon={<Users />} color="bg-indigo-50 text-indigo-600" />
-        <StatCard title="Students" value={stats?.totalStudents ?? 0} icon={<GraduationCap />} color="bg-violet-50 text-violet-600" />
-        <StatCard title="Instructors" value={stats?.totalInstructors ?? 0} icon={<GraduationCap />} color="bg-emerald-50 text-emerald-600" />
-        <StatCard title="Revenue" value={formatPrice(stats?.totalRevenue ?? 0)} icon={<DollarSign />} color="bg-amber-50 text-amber-600" />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Platform Overview</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <OverviewRow label="Total Courses" value={stats?.totalCourses ?? 0} icon={<Clock />} />
-              <OverviewRow label="Total Enrollments" value={stats?.totalEnrollments ?? 0} icon={<GraduationCap />} />
-              <OverviewRow label="Total Payments" value={stats?.totalPayments ?? 0} icon={<DollarSign />} />
-              <OverviewRow label="Blocked Users" value={stats?.blockedUsers ?? 0} icon={<ShieldAlert />} />
-            </CardContent>
-          </Card>
+      }
+    >
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="editorial-card h-28 bg-secondary/40" />
+          ))}
         </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard title="Total Users" value={stats?.totalUsers ?? 0} icon={<Users className="h-4 w-4 text-primary" />} />
+            <StatCard title="Students" value={stats?.totalStudents ?? 0} icon={<Users className="h-4 w-4 text-accent" />} />
+            <StatCard title="Instructors" value={stats?.totalInstructors ?? 0} icon={<BookOpen className="h-4 w-4 text-primary" />} />
+            <StatCard title="Total Revenue" value={formatPrice(stats?.totalRevenue ?? 0)} icon={<DollarSign className="h-4 w-4 text-primary" />} />
+          </div>
 
-        <div className="lg:col-span-1">
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Button className="w-full text-left" asChild>
-                <a href="/admin/users">View All Users</a>
-              </Button>
-              <Button className="w-full text-left" asChild>
-                <a href="/admin/courses">Manage Courses</a>
-              </Button>
-              <Button className="w-full text-left" asChild>
-                <a href="/admin/payments">View Payments</a>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="editorial-card p-6 lg:col-span-5">
+              <h2 className="text-base font-bold text-foreground">Platform Breakdown</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Live counts from PostgreSQL database
+              </p>
+
+              <div className="mt-5 divide-y divide-border">
+                <OverviewRow label="Published & Draft Courses" value={stats?.totalCourses ?? 0} />
+                <OverviewRow label="Total Enrollments" value={stats?.totalEnrollments ?? 0} />
+                <OverviewRow label="Payment Transactions" value={stats?.totalPayments ?? 0} />
+                <OverviewRow
+                  label="Blocked Accounts"
+                  value={stats?.blockedUsers ?? 0}
+                  highlight={Boolean(stats?.blockedUsers)}
+                />
+              </div>
+
+              <div className="mt-6 flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/admin/courses">Review Courses</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/admin/payments">Payment Ledger</Link>
+                </Button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <OverviewChart
+                title="Platform Scale"
+                subtitle="Users, courses, and transaction counts"
+                data={chartData}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </DashboardShell>
   );
 }
 
@@ -92,34 +105,42 @@ function StatCard({
   title,
   value,
   icon,
-  color,
 }: {
   title: string;
   value: number | string;
   icon: React.ReactNode;
-  color: string;
 }) {
   return (
-    <Card className="p-5">
+    <div className="editorial-card p-5">
       <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">{title}</p>
-          <p className="text-2xl font-bold">{value}</p>
-        </div>
-        <div className={`p-2 rounded-lg ${color}`}>{icon}</div>
+        <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+          {title}
+        </span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+          {icon}
+        </span>
       </div>
-    </Card>
+      <p className="mt-3 font-mono text-2xl font-bold tabular-nums text-foreground">{value}</p>
+    </div>
   );
 }
 
-function OverviewRow({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+function OverviewRow({
+  label,
+  value,
+  highlight = false,
+}: {
+  label: string;
+  value: number | string;
+  highlight?: boolean;
+}) {
   return (
-    <div className="flex items-center justify-between p-2 rounded-lg border border-input">
-      <div className="flex items-center gap-2">
-        <div className="p-1.5 rounded bg-muted text-muted-foreground">{icon}</div>
-        <span className="text-sm text-muted-foreground">{label}</span>
-      </div>
-      <span className="font-semibold">{value}</span>
+    <div className="flex items-center justify-between py-3 text-sm">
+      <span className="flex items-center gap-2 text-muted-foreground">
+        {highlight && <ShieldAlert className="h-3.5 w-3.5 text-destructive" />}
+        {label}
+      </span>
+      <span className="font-mono font-semibold tabular-nums text-foreground">{value}</span>
     </div>
   );
 }

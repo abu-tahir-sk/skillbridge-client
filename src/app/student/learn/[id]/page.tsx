@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import api from "@/services/api";
 import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Play, Video, FileText, Clock, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Video, FileText, Play } from "lucide-react";
 
 export default function LearnRoomPage({ params }: { params: { id: string } }) {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const router = useRouter();
   const [course, setCourse] = useState<any>(null);
   const [lessons, setLessons] = useState<any[]>([]);
@@ -17,176 +17,151 @@ export default function LearnRoomPage({ params }: { params: { id: string } }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isAuthenticated) {
       router.push(`/login?callbackUrl=/student/learn/${params.id}`);
       return;
     }
-    loadData();
-  }, [params.id, isAuthenticated, router]);
 
-  const loadData = async () => {
-    try {
-      const [cRes, lRes] = await Promise.all([
-        api.get(`/api/courses/${params.id}`),
-        api.get(`/api/lessons/courses/${params.id}/lessons`),
-      ]);
-      setCourse(cRes.data.data);
-      setLessons(lRes.data.data);
-      if (lRes.data.data.length > 0 && !activeLessonId) {
-        setActiveLessonId(lRes.data.data[0].id);
+    const loadData = async () => {
+      try {
+        const [cRes, lRes] = await Promise.all([
+          api.get(`/api/courses/${params.id}`),
+          api.get(`/api/lessons/courses/${params.id}/lessons`),
+        ]);
+        setCourse(cRes.data.data);
+        const list = lRes.data.data || [];
+        setLessons(list);
+        if (list.length > 0) {
+          setActiveLessonId(list[0].id);
+        }
+      } catch (err: any) {
+        if (err.response?.status === 403 || err.response?.status === 404) {
+          router.push("/student/my-courses");
+        }
+      } finally {
+        setLoading(false);
       }
-    } catch (err: any) {
-      if (err.response?.status === 403 || err.response?.status === 404) {
-        router.push("/student/my-courses");
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    loadData();
+  }, [params.id, isAuthenticated, authLoading, router]);
 
   const lesson = lessons.find((l) => l.id === activeLessonId);
 
-  if (loading)
+  if (loading || authLoading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-12">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-64 h-36 rounded-2xl bg-muted" />
-          <div className="w-48 h-6 rounded-lg bg-muted" />
-        </div>
+      <div className="space-y-4 py-8 animate-pulse">
+        <div className="h-5 w-48 rounded bg-secondary" />
+        <div className="aspect-video rounded-xl bg-secondary" />
       </div>
     );
+  }
 
-  if (!course)
+  if (!course) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-20 text-center">
-        <p className="text-muted-foreground">Course not available.</p>
-        <Button asChild onClick={() => router.push("/student/my-courses")}>
-          <a>Back to My Courses</a>
+      <div className="editorial-card mx-auto my-12 max-w-md px-6 py-12 text-center">
+        <p className="text-sm text-muted-foreground">Course content is not available.</p>
+        <Button asChild variant="outline" size="sm" className="mt-4">
+          <Link href="/student/my-courses">Back to My Courses</Link>
         </Button>
       </div>
     );
+  }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <nav className="flex items-center gap-2 mb-6 text-sm text-muted-foreground">
-        <Button asChild size="sm" variant="ghost">
-          <a href="/student/my-courses">My Courses</a>
-        </Button>
-        <span>/</span>
-        <h1 className="text-lg font-semibold">{course.title}</h1>
-      </nav>
+    <div className="space-y-6 pb-12">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+        <div className="flex items-center gap-3">
+          <Button asChild size="sm" variant="outline">
+            <Link href="/student/my-courses">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              My Courses
+            </Link>
+          </Button>
+          <h1 className="font-serif text-2xl tracking-tight text-foreground">{course.title}</h1>
+        </div>
+        <span className="font-mono text-xs text-muted-foreground">
+          {lessons.length} lessons
+        </span>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Video player */}
-        <div className="lg:col-span-8 space-y-6">
-          <div className="relative aspect-video rounded-2xl overflow-hidden bg-black">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        {/* Video & Notes */}
+        <div className="space-y-6 lg:col-span-8">
+          <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-zinc-950">
             {lesson?.videoUrl ? (
               <video
+                key={lesson.id}
                 controls
-                autoPlay
-                className="w-full h-full object-cover"
+                className="h-full w-full object-cover"
                 poster={course.thumbnail || undefined}
               >
                 <source src={lesson.videoUrl} type="video/mp4" />
                 Your browser does not support the video tag.
               </video>
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground bg-gray-900">
-                <Video className="h-12 w-12 mb-2 opacity-50" />
-                <p>No video available for this lesson.</p>
+              <div className="flex h-full w-full flex-col items-center justify-center text-zinc-400">
+                <Video className="mb-2 h-10 w-10 opacity-50" />
+                <p className="text-sm">No video attached to this lesson.</p>
               </div>
             )}
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">{lesson?.title || "Select a lesson"}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">{lesson?.content || ""}</p>
-              {lesson && (
-                <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Lesson {lesson.position + 1} of {lessons.length}</span>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <div className="flex gap-3">
-            <Button
-              onClick={() => {
-                const idx = lessons.findIndex((l) => l.id === activeLessonId);
-                if (idx > 0) setActiveLessonId(lessons[idx - 1].id);
-              }}
-              disabled={activeLessonId === null || lessons.findIndex((l) => l.id === activeLessonId) <= 0}
-            >
-              Previous
-            </Button>
-            <Button
-              onClick={() => {
-                const idx = lessons.findIndex((l) => l.id === activeLessonId);
-                if (idx < lessons.length - 1) setActiveLessonId(lessons[idx + 1].id);
-              }}
-              disabled={
-                activeLessonId === null ||
-                lessons.findIndex((l) => l.id === activeLessonId) >= lessons.length - 1
-              }
-            >
-              Next
-            </Button>
-          </div>
+          {lesson && (
+            <div className="editorial-card p-6">
+              <div className="flex items-center gap-2 font-mono text-xs text-primary">
+                <FileText className="h-3.5 w-3.5" />
+                <span>Lesson {lesson.position + 1}</span>
+              </div>
+              <h2 className="mt-1.5 text-xl font-bold text-foreground">{lesson.title}</h2>
+              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                {lesson.content || "No additional written notes for this lesson."}
+              </p>
+            </div>
+          )}
         </div>
 
-        {/* Lessons list */}
-        <div className="lg:col-span-4 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Lessons</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="divide-y divide-input max-h-[60vh] overflow-y-auto">
-                {lessons.map((l) => (
-                  <button
-                    key={l.id}
-                    onClick={() => setActiveLessonId(l.id)}
-                    className={`w-full flex items-center gap-3 px-4 py-3 text-left transition ${
-                      activeLessonId === l.id
-                        ? "bg-indigo-50 text-indigo-700 font-medium border-l-2 border-indigo-600"
-                        : "text-muted-foreground hover:bg-accent"
-                    }`}
-                  >
-                    <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center text-xs text-muted-foreground">
-                      {l.position + 1}
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium line-clamp-1">{l.title}</p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {l.content ? l.content.slice(0, 60) + "..." : "No description"}
-                      </p>
-                    </div>
-                    {activeLessonId === l.id && <CheckCircle2 className="h-4 w-4 text-indigo-600" />}
-                  </button>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Course Info</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center gap-2 text-sm">
-                <Clock className="h-4 w-4 text-muted-foreground" />
-                <span>{lessons.length} lessons</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Play className="h-4 w-4 text-muted-foreground" />
-                <span>{course.category}</span>
-              </div>
-            </CardContent>
-          </Card>
+        {/* Lesson Sidebar */}
+        <div className="lg:col-span-4">
+          <div className="editorial-card overflow-hidden">
+            <div className="border-b border-border px-4 py-3.5">
+              <h3 className="text-sm font-bold text-foreground">Course Syllabus</h3>
+            </div>
+            <div className="divide-y divide-border">
+              {lessons.length === 0 ? (
+                <p className="p-6 text-center text-xs text-muted-foreground">No lessons yet.</p>
+              ) : (
+                lessons.map((item, idx) => {
+                  const active = item.id === activeLessonId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveLessonId(item.id)}
+                      className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
+                        active ? "bg-primary/10 text-primary" : "hover:bg-secondary/50"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-semibold ${
+                            active
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary text-muted-foreground"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <span className="truncate text-sm font-medium">{item.title}</span>
+                      </div>
+                      <Play className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

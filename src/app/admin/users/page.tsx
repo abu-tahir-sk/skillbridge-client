@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import api from "@/services/api";
-import { useAuth } from "@/hooks/useAuth";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Edit2, Trash2, ShieldAlert, UserPlus } from "lucide-react";
+import { Search, Trash2, UserPlus, AlertCircle } from "lucide-react";
 
 type Role = "STUDENT" | "INSTRUCTOR" | "ADMIN";
 
@@ -16,199 +16,192 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<Role | "">("");
+  const [error, setError] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadUsers();
-  }, [search, roleFilter]);
-
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
-      const params: any = {};
-      if (search) params.search = search;
+      const params: Record<string, string> = {};
+      if (search.trim()) params.search = search.trim();
       if (roleFilter) params.role = roleFilter;
       const res = await api.get("/api/admin/users", { params });
-      setUsers(res.data.data);
+      setUsers(res.data.data || []);
     } catch (err: any) {
-      alert(err.response?.data?.message || "Failed to load users");
+      setError(err.response?.data?.message || "Failed to load users.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, roleFilter]);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
   const handleChangeRole = async (id: string, role: Role) => {
+    setError("");
     try {
       await api.patch(`/api/admin/users/${id}/role`, { role });
       loadUsers();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Failed to change role");
+      setError(err.response?.data?.message || "Failed to change role.");
     }
   };
 
   const handleBlock = async (id: string, isBlocked: boolean) => {
+    setError("");
     try {
       await api.patch(`/api/admin/users/${id}/block`, { isBlocked });
       loadUsers();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Failed to update user status");
+      setError(err.response?.data?.message || "Failed to update user status.");
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm("Delete this user?")) return;
+    setError("");
     try {
       await api.delete(`/api/admin/users/${id}`);
+      setConfirmDeleteId(null);
       loadUsers();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Delete failed");
+      setError(err.response?.data?.message || "Failed to delete user.");
     }
   };
 
-  if (loading)
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-64 h-6 rounded bg-muted" />
-        </div>
-      </div>
-    );
-
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold">All Users</h1>
-          <p className="text-muted-foreground">Manage platform users</p>
-        </div>
-        <Button asChild>
-          <a href="/register?role=INSTRUCTOR">
-            <UserPlus className="mr-2 h-4 w-4" /> Add Instructor
-          </a>
+    <DashboardShell
+      role="ADMIN"
+      title="User Management"
+      subtitle="View all registered users, assign roles, and moderate account access."
+      action={
+        <Button asChild size="sm">
+          <Link href="/register?role=INSTRUCTOR">
+            <UserPlus className="h-3.5 w-3.5" />
+            Add Instructor
+          </Link>
         </Button>
-      </div>
+      }
+    >
+      {error && (
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5 text-xs text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-      <div className="flex flex-wrap gap-4 mb-6">
-        <div className="relative flex-1 md:w-96">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by name or email..."
+            placeholder="Search users by name or email..."
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-            }}
-            className="pl-10"
-            onKeyDown={(e) => e.key === "Enter" && loadUsers()}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-card pl-9"
           />
         </div>
-        <div className="flex gap-2">
-          <Badge
-            variant={!roleFilter ? "secondary" : "outline"}
-            onClick={() => setRoleFilter("")}
-            className="cursor-pointer"
-          >
-            All Roles
-          </Badge>
-          {["STUDENT", "INSTRUCTOR", "ADMIN"].map((r) => (
-            <Badge
-              key={r}
-              variant={roleFilter === r ? "secondary" : "outline"}
-              onClick={() => setRoleFilter(r as Role)}
-              className="cursor-pointer capitalize"
-            >
-              {r}
-            </Badge>
-          ))}
-        </div>
+        <select
+          aria-label="Filter by role"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value as Role | "")}
+          className="h-10 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+        >
+          <option value="">All Roles</option>
+          <option value="STUDENT">Student</option>
+          <option value="INSTRUCTOR">Instructor</option>
+          <option value="ADMIN">Admin</option>
+        </select>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>User List</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="editorial-card overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">Loading users...</div>
+        ) : users.length === 0 ? (
+          <div className="p-12 text-center text-sm text-muted-foreground">
+            No matching users found.
+          </div>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-input text-sm text-muted-foreground">
-                  <th className="pb-3">User</th>
-                  <th className="pb-3">Role</th>
-                  <th className="pb-3">Status</th>
-                  <th className="pb-3">Joined</th>
-                  <th className="pb-3 text-right">Actions</th>
+                <tr className="border-b border-border bg-secondary/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-5 py-3">User</th>
+                  <th className="px-5 py-3">Role</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-input">
-                {users.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="text-center text-muted-foreground py-8">
-                      No users found.
+              <tbody className="divide-y divide-border">
+                {users.map((u) => (
+                  <tr key={u.id} className="hover:bg-secondary/25">
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-foreground">{u.name}</p>
+                      <p className="font-mono text-xs text-muted-foreground">{u.email}</p>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <select
+                        aria-label={`Role for ${u.name}`}
+                        value={u.role}
+                        onChange={(e) => handleChangeRole(u.id, e.target.value as Role)}
+                        className="rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs font-medium text-foreground outline-none focus:border-primary"
+                      >
+                        <option value="STUDENT">STUDENT</option>
+                        <option value="INSTRUCTOR">INSTRUCTOR</option>
+                        <option value="ADMIN">ADMIN</option>
+                      </select>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge variant={u.isBlocked ? "destructive" : "default"}>
+                        {u.isBlocked ? "Blocked" : "Active"}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleBlock(u.id, !u.isBlocked)}
+                        >
+                          {u.isBlocked ? "Unblock" : "Block"}
+                        </Button>
+
+                        {confirmDeleteId === u.id ? (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleDelete(u.id)}
+                            >
+                              Delete
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            onClick={() => setConfirmDeleteId(u.id)}
+                            aria-label={`Delete ${u.name}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
-                ) : (
-                  users.map((u) => (
-                    <tr key={u.id} className="hover:bg-accent transition">
-                      <td className="py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs">
-                            {u.name?.charAt(0) || "U"}
-                          </div>
-                          <div>
-                            <p className="font-medium">{u.name}</p>
-                            <p className="text-xs text-muted-foreground">{u.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3">
-                        <Badge variant={u.role === "ADMIN" ? "destructive" : "secondary"}>
-                          {u.role}
-                        </Badge>
-                      </td>
-                      <td className="py-3">
-                        <Badge
-                          variant={u.isBlocked ? "destructive" : "secondary"}
-                          onClick={() => handleBlock(u.id, !u.isBlocked)}
-                          className="cursor-pointer"
-                        >
-                          {u.isBlocked ? "Blocked" : "Active"}
-                        </Badge>
-                      </td>
-                      <td className="py-3 text-sm text-muted-foreground">
-                        {new Date(u.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="py-3 text-right">
-                        {u.role !== "ADMIN" && (
-                          <Button size="sm" onClick={() => handleBlock(u.id, !u.isBlocked)} variant="outline">
-                            {u.isBlocked ? "Unblock" : "Block"}
-                          </Button>
-                        )}
-                        <select
-                          value={u.role}
-                          onChange={(e) => handleChangeRole(u.id, e.target.value as Role)}
-                          className="text-xs border border-input rounded p-1 bg-background"
-                        >
-                          <option value="STUDENT">Student</option>
-                          <option value="INSTRUCTOR">Instructor</option>
-                          <option value="ADMIN">Admin</option>
-                        </select>
-                        {u.role !== "ADMIN" && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleDelete(u.id)}
-                            variant="destructive"
-                            className="ml-2 p-1.5"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+      </div>
+    </DashboardShell>
   );
 }

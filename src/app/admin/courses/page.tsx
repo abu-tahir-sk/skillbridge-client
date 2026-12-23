@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import api from "@/services/api";
-import { useAuth } from "@/hooks/useAuth";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from "@/lib/format";
-import { Play, Users, Clock } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 
 export default function AdminCoursesPage() {
   const [courses, setCourses] = useState<any[]>([]);
@@ -17,91 +16,83 @@ export default function AdminCoursesPage() {
   useEffect(() => {
     api
       .get("/api/dashboard/admin/courses")
-      .then((res) => setCourses(res.data.data))
+      .then((res) => setCourses(res.data.data || []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading)
-    return (
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex flex-col items-center gap-2 animate-pulse">
-          <div className="w-64 h-6 rounded bg-muted" />
-        </div>
-      </div>
-    );
-
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold">Manage Courses</h1>
-          <p className="text-muted-foreground">All platform courses</p>
-        </div>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Course List</CardTitle>
-        </CardHeader>
-        <CardContent>
+    <DashboardShell
+      role="ADMIN"
+      title="Course Inventory"
+      subtitle="Review all courses published across the platform."
+    >
+      <div className="editorial-card overflow-hidden">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">Loading courses...</div>
+        ) : courses.length === 0 ? (
+          <div className="p-12 text-center text-sm text-muted-foreground">No courses found.</div>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-input text-sm text-muted-foreground">
-                  <th className="pb-3">Course</th>
-                  <th className="pb-3">Instructor</th>
-                  <th className="pb-3">Category</th>
-                  <th className="pb-3">Price</th>
-                  <th className="pb-3">Status</th>
-                  <th className="pb-3">Enrollments</th>
-                  <th className="pb-3 text-right">Actions</th>
+                <tr className="border-b border-border bg-secondary/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <th className="px-5 py-3">Course</th>
+                  <th className="px-5 py-3">Instructor</th>
+                  <th className="px-5 py-3">Category</th>
+                  <th className="px-5 py-3">Price</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Enrolled</th>
+                  <th className="px-5 py-3 text-right">View</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-input">
-                {courses.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="text-center text-muted-foreground py-8">
-                      No courses found.
+              <tbody className="divide-y divide-border">
+                {courses.map((c) => (
+                  <tr key={c.id} className="hover:bg-secondary/25">
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-foreground">{c.title}</p>
+                      <p className="max-w-xs truncate text-xs text-muted-foreground">
+                        {c.description}
+                      </p>
+                    </td>
+                    <td className="px-5 py-3.5 text-muted-foreground">
+                      {c.instructor?.name || "Instructor"}
+                    </td>
+                    <td className="px-5 py-3.5 font-mono text-xs">{c.category}</td>
+                    <td className="px-5 py-3.5 font-mono font-semibold tabular-nums">
+                      {formatPrice(c.price)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Badge
+                        variant={
+                          c.status === "PUBLISHED"
+                            ? "default"
+                            : c.status === "ARCHIVED"
+                              ? "destructive"
+                              : "outline"
+                        }
+                      >
+                        {c.status}
+                      </Badge>
+                    </td>
+                    <td className="px-5 py-3.5 font-mono tabular-nums">
+                      {c._count?.enrollments ?? 0}
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/courses/${c.id}`}>
+                          Open
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </Button>
                     </td>
                   </tr>
-                ) : (
-                  courses.map((c) => (
-                    <tr key={c.id} className="hover:bg-accent transition">
-                      <td className="py-3">
-                        <p className="font-medium">{c.title}</p>
-                        <p className="text-xs text-muted-foreground">{c.description.slice(0, 60)}...</p>
-                      </td>
-                      <td className="py-3">{c.instructor?.name || "Unknown"}</td>
-                      <td className="py-3">{c.category}</td>
-                      <td className="py-3 font-medium">{formatPrice(c.price)}</td>
-                      <td className="py-3">
-                        <Badge
-                          variant={
-                            c.status === "PUBLISHED"
-                              ? "secondary"
-                              : c.status === "DRAFT"
-                                ? "outline"
-                                : "destructive"
-                          }
-                        >
-                          {c.status}
-                        </Badge>
-                      </td>
-                      <td className="py-3">{c._count?.enrollments ?? 0}</td>
-                      <td className="py-3 text-right">
-                        <Button size="sm" asChild>
-                          <a href={`/courses/${c.id}`}>View</a>
-                        </Button>
-                      </td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+      </div>
+    </DashboardShell>
   );
 }
