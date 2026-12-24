@@ -83,8 +83,8 @@ export function DashboardShell({
                   key={item.href}
                   href={item.href}
                   className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                     }`}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
@@ -106,7 +106,7 @@ export function DashboardShell({
         </div>
       </aside>
 
-      {/*t */}
+      {/* Main Content */}
       <div className="space-y-6 lg:col-span-9">
         <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
           <div>
